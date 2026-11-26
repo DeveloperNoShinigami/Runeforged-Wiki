@@ -44,7 +44,7 @@
       <li><b>Start from</b>:
         <ul>
           <li><b>Blank</b>: empty folders. You can add a music folder and the Abracadabra file.</li>
-          <li><b>Elemental lineup</b>: a copy of the Default Pack's awakening configs for the 8 Iron's Spells schools, plus its forging tags, ready to change. A second window picks the forgemap <b>difficulty</b> (Novice to God of Runesmithing) and either <b>From my songs</b> (drop <code>.ogg</code> files; each school gets one map per tier for all three minigames, built on the song's beats) or <b>Empty</b>.</li>
+          <li><b>Elemental lineup</b>: a copy of the Default Pack's awakening configs for the 8 Iron's Spells schools, plus its forging tags, ready to change. A second window picks the forgemap <b>difficulty</b> (Novice to God of Runesmithing) and either <b>From my songs</b> (drop any audio files, such as <code>.mp3</code>, <code>.wav</code> or <code>.ogg</code>; they are converted to <code>.ogg</code> for you; each school gets one map per tier for all three minigames, built on the song's beats) or <b>Empty</b>.</li>
         </ul></li>
       <li>Add files from the tree on the left. Each file opens as a form.</li>
       <li>Fix the red problems on the right. They lock Export.</li>
@@ -219,7 +219,7 @@
     <ul>
       <li>Click to place a note, drag to move it or to set a slider's or hold's length. Right-click or Delete removes it.</li>
       <li>Mouse wheel scrubs; Ctrl+wheel zooms the vertical charts. Space plays. Ctrl+Z / Ctrl+Y undo and redo.</li>
-      <li><b>Song</b> loads an <code>.ogg</code> into <code>assets/</code>, adds its <code>sounds.json</code> entry, sets the map's <code>music_track</code>, draws its waveform and sets the BPM from its beats. BPM and snap stay in the editor; they are not exported.</li>
+      <li><b>Song</b> loads any audio file (<code>.mp3</code>, <code>.wav</code>, <code>.ogg</code>...), converts it to an Ogg Vorbis <code>.ogg</code> if needed, puts it in <code>assets/</code>, adds its <code>sounds.json</code> entry, sets the map's <code>music_track</code>, draws its waveform and sets the BPM from its beats. BPM and snap stay in the editor; they are not exported.</li>
       <li>In Catch the Rune, drops are blue when reachable, amber when they need a dash and red when they can't be reached.</li>
     </ul>
   </div>
@@ -312,7 +312,7 @@
 <section id="resources">
   <h2><span class="r">ᛁ</span> Resource Pack</h2>
   <table class="card">
-    <tr><td>Songs</td><td><code>assets/&lt;ns&gt;/sounds/minigame/&lt;song&gt;.ogg</code> with an entry in <code>assets/&lt;ns&gt;/sounds.json</code>. Minecraft plays only Ogg Vorbis. The forgemap editor's <b>Song</b> button does all of this.</td></tr>
+    <tr><td>Songs</td><td><code>assets/&lt;ns&gt;/sounds/minigame/&lt;song&gt;.ogg</code> with an entry in <code>assets/&lt;ns&gt;/sounds.json</code>. Minecraft plays only Ogg Vorbis. The forgemap editor's <b>Song</b> button does all of this, converting other audio formats on the way in.</td></tr>
     <tr><td>Awakening icons</td><td>Any texture path, named in the config's <code>display.icon</code>. The Default Pack uses <code>assets/iss_runeforged/textures/gui/&lt;school&gt;/&lt;school&gt;_awakening.png</code>.</td></tr>
     <tr><td>Lang</td><td><code>assets/&lt;ns&gt;/lang/en_us.json</code> for translated text.</td></tr>
   </table>

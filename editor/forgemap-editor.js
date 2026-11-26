@@ -96,13 +96,13 @@ const ForgemapEditor = (() => {
     S.playBtn = h('button', { className: 'primary', textContent: '▶', title: 'Play or pause from the playhead (Space)', onclick: togglePlay });
     S.timeLabel = h('span', { className: 'mono dim', style: 'min-width:120px' });
     S.songLabel = h('span', { className: 'dim', style: 'max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap' });
-    const songIn = h('input', { type: 'file', accept: '.ogg,audio/ogg', hidden: true, onchange: e => { if (e.target.files[0]) loadSong(e.target.files[0]); e.target.value = ''; } });
+    const songIn = h('input', { type: 'file', accept: 'audio/*,.ogg', hidden: true, onchange: e => { if (e.target.files[0]) loadSong(e.target.files[0]); e.target.value = ''; } });
     const bar = h('div', { className: 'fm-bar' },
       h('span', { className: 'dim', textContent: 'Mode' }), modeSeg, h('span', { className: 'sep' }),
       h('span', { className: 'dim', textContent: 'Place' }), tools, h('span', { className: 'sep' }),
       S.playBtn, h('button', { textContent: '■', title: 'Stop and go back to the start', onclick: () => { pause(); setPlayhead(0); } }), S.timeLabel,
       h('span', { className: 'sep' }),
-      h('button', { textContent: '♫ Song', title: 'Load the song for this map (.ogg, the only format Minecraft plays). It is added to the pack under assets/ and the map\'s music track is set.', onclick: () => songIn.click() }), songIn, S.songLabel,
+      h('button', { textContent: '♫ Song', title: 'Load the song for this map (mp3, wav, ogg...; converted to .ogg, the format Minecraft plays). It is added to the pack under assets/ and the map\'s music track is set.', onclick: () => songIn.click() }), songIn, S.songLabel,
       h('span', { className: 'sep' }),
       h('span', { className: 'dim', textContent: 'BPM', title: 'Beats per minute of the song' }), bpm,
       h('span', { className: 'dim', textContent: 'Snap' }), snapSel,
@@ -553,9 +553,10 @@ const ForgemapEditor = (() => {
   }
 
   async function loadSong(file) {
-    if (!/\.ogg$/i.test(file.name)) return S.ctx.toast('Minecraft only plays .ogg (Ogg Vorbis). Convert the song first, for example with Audacity.');
     const name = S.ctx.path.split('/').pop().replace('.json', '');
-    const bytes = new Uint8Array(await file.arrayBuffer());
+    S.ctx.toast(`Reading ${file.name}…`);
+    let bytes;
+    try { bytes = await S.ctx.songOgg(file); } catch (e) { return S.ctx.toast(`Could not use ${file.name}: ${e.message}.`); }
     S.ctx.addSong(name, bytes);
     snapshot();
     S.d.music_track = `${S.ctx.ns}:minigame/${name}`;
