@@ -44,6 +44,10 @@
   .row .lab { color:var(--dim); font-family:'Segoe UI', sans-serif; font-size:11px; margin-left:4px; }
   .row .err { color:var(--bad); }
   .row .tw { width:12px; color:var(--dim); text-align:center; }
+  #suggest { position:fixed; z-index:40; background:var(--panel2); border:1px solid var(--line); border-radius:6px; padding:4px; max-height:240px; overflow-y:auto; display:none; box-shadow:0 6px 20px #0008; font-size:12px; }
+  #suggest div { padding:4px 8px; border-radius:4px; cursor:pointer; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #suggest div small { color:var(--dim); margin-left:8px; }
+  #suggest div.on, #suggest div:hover { background:var(--accentbg); color:var(--accent2); }
   #ctx { position:fixed; z-index:20; background:var(--panel2); border:1px solid var(--line); border-radius:6px; padding:4px; min-width:170px; display:none; box-shadow:0 6px 20px #0008; }
   #ctx div { padding:5px 10px; border-radius:4px; cursor:pointer; }
   #ctx div:hover { background:var(--accentbg); }
@@ -102,7 +106,7 @@
   .seg button.on { background:var(--accentbg); color:var(--accent2); }
   .dot { width:9px; height:9px; border-radius:50%; display:inline-block; }
   .fm-main { flex:1; display:flex; min-height:0; }
-  .fm-side { width:260px; flex:none; overflow:auto; background:var(--bg2); padding:6px 8px; }
+  .fm-side { width:260px; max-width:calc(100% - 260px); flex:none; overflow:auto; /* a remembered wide size never hides the board */ background:var(--bg2); padding:6px 8px; }
   .fm-side details { border-bottom:1px solid var(--line); padding:4px 0 6px; }
   .fm-side summary { cursor:pointer; font:600 11px 'Segoe UI', sans-serif; text-transform:uppercase; letter-spacing:.7px; color:var(--dim); padding:4px 2px; }
   .fm-side summary:hover { color:var(--accent2); }
@@ -174,6 +178,41 @@ const FOLDER_LABELS = [
 // ---------------------------------------------------------------- small UI helpers
 function el(tag, props = {}, ...kids) { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; }
 function escapeHtml(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]); }
+// Every <input list=...> gets this themed dropdown instead of the browser's own white datalist popup.
+(() => {
+  let pop, input = null, rows = [], on = -1;
+  const opts = i => [...(document.getElementById(i.dataset.list)?.options || [])].map(o => [o.value, o.label && o.label !== o.value ? o.label : '']);
+  const hide = () => { if (pop) pop.style.display = 'none'; input = null; };
+  const mark = n => { rows.forEach((r, k) => r.classList.toggle('on', k === n)); on = n; rows[n]?.scrollIntoView({ block: 'nearest' }); };
+  const pick = v => { const i = input; hide(); i.value = v; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); };
+  function show(i) {
+    pop ??= document.body.appendChild(el('div', { id: 'suggest', onmousedown: e => e.preventDefault() }));
+    input = i;
+    const q = i.value.toLowerCase(), all = opts(i);
+    const hits = all.filter(([v, l]) => (v + ' ' + l).toLowerCase().includes(q));
+    const list = (hits.length ? hits : all).slice(0, 300);
+    if (!list.length) return hide();
+    rows = list.map(([v, l]) => el('div', { title: l ? `${v} · ${l}` : v, onclick: () => pick(v) }, v, ...(l ? [el('small', { textContent: l })] : [])));
+    pop.replaceChildren(...rows); on = -1;
+    const r = i.getBoundingClientRect(), below = innerHeight - r.bottom > 250 || r.top < 250;
+    Object.assign(pop.style, { display: 'block', left: r.left + 'px', minWidth: r.width + 'px', maxWidth: Math.max(r.width, 420) + 'px',
+      top: below ? r.bottom + 2 + 'px' : '', bottom: below ? '' : innerHeight - r.top + 2 + 'px' });
+  }
+  const own = i => { if (i?.matches?.('input[list]')) { i.dataset.list = i.getAttribute('list'); i.removeAttribute('list'); i.autocomplete = 'off'; } return i?.dataset?.list ? i : null; };
+  document.addEventListener('mousedown', e => own(e.target), true);
+  document.addEventListener('focusin', e => { const i = own(e.target); if (i) show(i); });
+  document.addEventListener('click', e => { const i = own(e.target); if (i && input !== i) show(i); });
+  document.addEventListener('input', e => { if (e.isTrusted && (e.target === input || own(e.target))) show(e.target); });
+  document.addEventListener('focusout', e => { if (e.target === input) hide(); });
+  document.addEventListener('keydown', e => {
+    if (!input || e.target !== input) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); mark((on + (e.key === 'ArrowDown' ? 1 : rows.length - 1)) % rows.length); }
+    else if (e.key === 'Enter' && on >= 0) { e.preventDefault(); pick(rows[on].firstChild.textContent); }
+    else if (e.key === 'Escape') hide();
+  });
+  addEventListener('scroll', e => { if (input && !pop.contains(e.target)) hide(); }, true);
+  addEventListener('resize', hide);
+})();
 function toast(msg) { const t = document.getElementById('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => t.style.display = 'none', 4000); }
 
 // In-page dialog (the app's browser pane blocks prompt/confirm). fields: [{ key, label, value, type: text|select|check, options, note }].
@@ -903,7 +942,7 @@ function raw(holder, key, f) {
 function openForgemap(path, crumb) {
   const f = files[path];
   ForgemapEditor.open(document.getElementById('center'), f, {
-    crumb, files, ns, path, toast, confirmBox, musicFileFor, addSong, songOgg, songName,
+    crumb, files, ns, path, toast, confirmBox, dialog, musicFileFor, addSong, songOgg, songName,
     changed: f2 => { f2.dirty = true; clearTimeout(changed.t); changed.t = setTimeout(refresh, 250); },
   });
   refresh();

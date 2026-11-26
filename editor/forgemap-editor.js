@@ -103,6 +103,7 @@ const ForgemapEditor = (() => {
       S.playBtn, h('button', { textContent: '■', title: 'Stop and go back to the start', onclick: () => { pause(); setPlayhead(0); } }), S.timeLabel,
       h('span', { className: 'sep' }),
       h('button', { textContent: '♫ Song', title: 'Load the song for this map (mp3, wav, ogg...; converted to .ogg, the format Minecraft plays). It is added to the pack under assets/ and the map\'s music track is set.', onclick: () => songIn.click() }), songIn, S.songLabel,
+      h('button', { textContent: '✦ Generate', title: 'Place notes on the song\'s detected beats and onsets for this mode and tier. Replaces the current notes; you can undo it.', onclick: generate }),
       h('span', { className: 'sep' }),
       h('span', { className: 'dim', textContent: 'BPM', title: 'Beats per minute of the song' }), bpm,
       h('span', { className: 'dim', textContent: 'Snap' }), snapSel,
@@ -550,6 +551,34 @@ const ForgemapEditor = (() => {
       for (let i = 0; i < n; i++) { let m = 0; for (let j = i * per; j < (i + 1) * per; j += 8) m = Math.max(m, Math.abs(ch[j])); peaks[i] = m; }
       peaks.dur = ab.duration; S.peaks = peaks; draw();
     }).catch(() => {});
+  }
+
+  // mapgen.js: detect the song's beats and onsets, then build a draft map for the current mode and tier.
+  async function generate() {
+    if (typeof buildForgemap !== 'function') return S.ctx.toast('mapgen.js did not load, so notes cannot be generated.');
+    const p = S.ctx.musicFileFor(S.d.music_track);
+    if (!p) return S.ctx.toast('Load a song first (♫ Song): the notes are placed on its beats.');
+    const tier = clamp(num(S.d.tier, 0), 0, 4), n = (S.d.notes || []).length;
+    const v = await S.ctx.dialog({ title: 'Generate notes from the song', ok: 'Generate', fields: [
+      { key: 'difficulty', label: 'Difficulty', type: 'select', value: 'expert', options: DIFFICULTIES.map(d => ({ value: d.id, label: d.label })),
+        note: 'Note density and hit windows. The tier still sets the base.' },
+      { key: 'part', label: 'Part of the song', type: 'select', value: 'best', options: [
+        { value: 'best', label: `The busiest ${TIER_CURVE[tier].lengthS} s (length set by the tier)` }, { value: 'all', label: 'The whole song' }] }],
+      note: `Notes go on the song's detected beats and onsets, as ${MODES[mode()].label} notes for tier ${tier}. This replaces the map's ${n} notes and its timing and scoring settings. You can undo it, and each run gives a different layout.` });
+    if (!v) return;
+    S.ctx.toast('Finding the beats…');
+    let analysis;
+    try { analysis = await analyzeSong(new Uint8Array(S.ctx.files[p].raw).slice().buffer); } catch (e) { return S.ctx.toast('The browser could not read this song.'); }
+    const fm = buildForgemap({ analysis, mode: mode(), tier, difficulty: v.difficulty, school: S.d.school || 'none', name: S.d.name || 'generated',
+      musicTrack: S.d.music_track, seed: Date.now(), ...(v.part === 'all' ? { startMs: 0, lengthMs: analysis.durationMs } : {}) });
+    snapshot();
+    const keep = Object.fromEntries(['name', 'school', 'weight', 'tier'].filter(k => S.d[k] !== undefined).map(k => [k, S.d[k]]));
+    for (const k of Object.keys(S.d)) delete S.d[k];
+    Object.assign(S.d, fm, keep);
+    ed().bpm = clamp(Math.round(analysis.bpm * 100) / 100, 30, 400); S.bpmIn.value = ed().bpm;
+    S.sel = -1; edited(true);
+    if (S.d.notes[0]) setPlayhead(Math.max(0, num(S.d.notes[0].spawn_time_ms, 0) - 1000));
+    S.ctx.toast(`Generated ${S.d.notes.length} notes on the beats (${ed().bpm} BPM).`);
   }
 
   async function loadSong(file) {
